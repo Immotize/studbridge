@@ -1,0 +1,30 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    env:
+      BLENDER: blender-4.5.4-linux-x64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        id: cache
+        with:
+          path: ${{ env.BLENDER }}
+          key: ${{ env.BLENDER }}
+      - name: Download Blender
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: curl -sSfL "https://download.blender.org/release/Blender4.5/$BLENDER.tar.xz" | tar -xJ
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y libxi6 libxrender1 libxfixes3 libxkbcommon0 libsm6 libgl1
+      - name: Test
+        run: ./$BLENDER/blender -b --factory-startup --python-exit-code 3 -P tests/run_tests.py
+      - name: Build the extension
+        run: mkdir -p dist && ./$BLENDER/blender --command extension build --source-dir studbridge --output-dir dist
