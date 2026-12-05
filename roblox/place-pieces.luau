@@ -4,9 +4,10 @@
 --
 -- 1. Import every FBX from the export folder with File > Import 3D.
 -- 2. Paste the contents of <name>.placement.json into PLACEMENT_JSON below.
--- 3. Run in Edit mode from the Command Bar.
+-- 3. Select the imported models in the Explorer (nothing else is touched).
+-- 4. Run in Edit mode from the Command Bar.
 --
--- Each piece is found by name, anchored, given an upright bottom-centre pivot, moved into
+-- Each piece is found by name among the selected instances, anchored, given an upright bottom-centre pivot, moved into
 -- place and parented under TARGET_PATH. Running it again is safe, and it is one undo step.
 
 local PLACEMENT_JSON = [==[
@@ -19,6 +20,7 @@ local DECORATION_COLLISION = Enum.CollisionFidelity.Box -- names containing _Col
 
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local HttpService = game:GetService("HttpService")
+local Selection = game:GetService("Selection")
 
 type Piece = { name: string, position: { number }, size: { number } }
 
@@ -37,26 +39,46 @@ for _, name in TARGET_PATH do
 	target = child :: Instance
 end
 
--- Returns the thing to move into TARGET and the MeshPart that carries the shape.
-local function findImported(name: string): (Instance?, MeshPart?)
-	for _, descendant in workspace:GetDescendants() do
-		if descendant.Name ~= name then
-			continue
-		end
-		if descendant:IsA("MeshPart") then
-			local parent = descendant.Parent
-			if parent and parent:IsA("Model") and parent.Name == name then
-				return parent, descendant
-			end
-			return descendant, descendant
-		elseif descendant:IsA("Model") then
-			local part = descendant:FindFirstChildWhichIsA("MeshPart", true)
-			if part then
-				return descendant, part
-			end
+local selected = Selection:Get()
+assert(#selected > 0, "studbridge: select the imported models first, so nothing else in your place can be moved")
+
+local candidates: { Instance } = {}
+local seen: { [Instance]: boolean } = {}
+for _, root in selected do
+	local group = root:GetDescendants()
+	table.insert(group, 1, root)
+	for _, instance in group do
+		if not seen[instance] then
+			seen[instance] = true
+			table.insert(candidates, instance)
 		end
 	end
-	return nil, nil
+end
+
+-- Every distinct import with this name: the thing to move, and the MeshPart that carries the shape.
+local function findImported(name: string): { { root: Instance, part: MeshPart } }
+	local matches = {}
+	local taken: { [MeshPart]: boolean } = {}
+	for _, instance in candidates do
+		if instance.Name ~= name then
+			continue
+		end
+		local root, part = instance, nil :: MeshPart?
+		if instance:IsA("Model") then
+			part = instance:FindFirstChildWhichIsA("MeshPart", true)
+		elseif instance:IsA("MeshPart") then
+			part = instance
+			local parent = instance.Parent
+			if parent and parent:IsA("Model") and parent.Name == name then
+				root = parent
+			end
+		end
+		if part and not taken[part] then
+			taken[part] = true
+			table.insert(matches, { root = root, part = part })
+		end
+	end
+	return matches
 end
 
 local recording = ChangeHistoryService:TryBeginRecording("studbridge: place pieces")
@@ -66,11 +88,12 @@ local resized: { string } = {}
 
 local ok, problem = pcall(function()
 	for _, piece in data.pieces do
-		local root, part = findImported(piece.name)
-		if not root or not part then
-			table.insert(missing, piece.name)
+		local matches = findImported(piece.name)
+		if #matches ~= 1 then
+			table.insert(missing, string.format("%s (%d matches)", piece.name, #matches))
 			continue
 		end
+		local root, part = matches[1].root, matches[1].part
 		local expected = Vector3.new(piece.size[1], piece.size[2], piece.size[3])
 		-- only height is compared: a yaw correction can swap X and Z
 		local actual = part.Size
@@ -108,7 +131,7 @@ end
 
 print(string.format("studbridge: placed %d of %d into %s", #placed, #data.pieces, target:GetFullName()))
 if #missing > 0 then
-	warn("studbridge: not found (import them first): " .. table.concat(missing, ", "))
+	warn("studbridge: skipped, need exactly one selected import each: " .. table.concat(missing, ", "))
 end
 if #resized > 0 then
 	warn("studbridge: wrong size after import: " .. table.concat(resized, "; "))

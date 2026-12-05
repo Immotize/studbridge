@@ -22,7 +22,7 @@ Your scene is never modified: everything happens on temporary copies.
 
 ## Install
 
-Requires Blender 4.2 or newer.
+Built for Blender 4.2 or newer; tested on 4.5.4 LTS.
 
 1. Build the extension zip:
    ```
@@ -69,7 +69,8 @@ studbridge.export_kit(objects, "export", "Village")
 For a single FBX: **File > Import 3D**, and you are done.
 
 For separate pieces: import every FBX, paste the `.placement.json` into
-[`roblox/place-pieces.luau`](roblox/place-pieces.luau), and run it from the Command Bar.
+[`roblox/place-pieces.luau`](roblox/place-pieces.luau), **select the imported models**, and run it from the
+Command Bar. Only the selection is moved.
 
 **First time in a project:** import the arrow from the examples and confirm it faces the way you
 expect. If not, set `YAW_DEGREES = 180` in the script.
