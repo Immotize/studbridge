@@ -1,5 +1,7 @@
 # studbridge
 
+[![tests](https://github.com/Immotize/studbridge/actions/workflows/test.yml/badge.svg)](https://github.com/Immotize/studbridge/actions/workflows/test.yml)
+
 **Get Blender models into Roblox Studio at the right size, in the right place, with their colours.**
 
 ![A small floating island with trees, crates and a lamp post, exported and re-imported with studbridge](images/hero.png)
@@ -99,7 +101,7 @@ blender -b --factory-startup -P examples/models.py -- --out examples/output
 
 Early (0.1.0). Be aware of what has and has not been tested:
 
-- The Blender side has automated tests, run on Blender 4.5.4 LTS on Windows.
+- The Blender side has automated tests, run on Blender 4.5.4 LTS on Windows and, in CI, on Linux.
 - The FBX files are verified by re-importing them into Blender.
 - `place-pieces.luau` has **not yet been tested in Studio** in this form. Try it on a copy of your
   place first. The position mapping it relies on comes from one earlier real import; see
